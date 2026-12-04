@@ -47,12 +47,50 @@ if (bgslide) {
 
 
 // ================= TOOLS =================
+// ID BUKU: format BK-0001, BK-0002, dan seterusnya
+function generateBookId(books) {
+  const usedNumbers = books
+    .map(book => Number(String(book.id_buku || "").match(/^BK-(\d+)$/)?.[1] || 0));
+  const nextNumber = Math.max(0, ...usedNumbers) + 1;
+  return `BK-${String(nextNumber).padStart(4, "0")}`;
+}
+
+// Menambahkan ID otomatis pada data buku lama yang belum memilikinya.
+// ID yang sudah ada tidak diubah, sehingga tetap konsisten di seluruh halaman.
 function getData() {
-  const raw = localStorage.getItem('books');
-  return raw ? JSON.parse(raw) : [];
+  const raw = localStorage.getItem("books");
+  const books = raw ? JSON.parse(raw) : [];
+  let changed = false;
+
+  books.forEach(book => {
+    if (!book.id_buku) {
+      book.id_buku = generateBookId(books);
+      changed = true;
+    }
+  });
+
+  if (changed) localStorage.setItem("books", JSON.stringify(books));
+  return books;
 }
 function saveData(books) {
+  books.forEach(book => {
+    if (!book.id_buku) book.id_buku = generateBookId(books);
+  });
   localStorage.setItem("books", JSON.stringify(books));
+}
+
+// Menghasilkan alamat cover sesuai lokasi halaman.
+// Halaman user berada di root, sedangkan halaman admin berada di
+// epelin commit/src sehingga membutuhkan dua tingkat direktori.
+function resolveBookImagePath(imagePath) {
+  if (!imagePath || typeof imagePath !== "string") return "src/default-book.webp";
+  if (/^(data:|https?:\/\/|blob:)/i.test(imagePath)) return imagePath;
+
+  const normalizedPath = imagePath.replace(/^\.\//, "").replace(/^\.\.\//, "");
+  const isNestedAdminPage = /\/epelin%20commit\/src\//i.test(window.location.pathname) ||
+                            /\/epelin commit\/src\//i.test(decodeURIComponent(window.location.pathname));
+
+  return (isNestedAdminPage ? "../../" : "./") + encodeURI(normalizedPath);
 }
 
 
@@ -413,11 +451,13 @@ function saveOrUpdateBook(newBook) {
   const books = getData();
   const editIndex = localStorage.getItem("editBookIndex");
   if (editIndex !== null && editIndex !== "") {
+    newBook.id_buku = books[editIndex].id_buku || generateBookId(books);
     books[editIndex] = newBook;
     localStorage.removeItem("editBookIndex");
     alert("Buku berhasil diupdate!");
   }
   else {
+    newBook.id_buku = generateBookId(books);
     books.push(newBook);
     alert("Buku berhasil ditambahkan!");
   }
@@ -583,6 +623,7 @@ function createCardAdmin(book, index) {
       <img src="${imageSrc}">
       <div class="book-info">
         <h3>${book.title}</h3>
+        <p class="book-id">ID Buku: ${book.id_buku}</p>
         <p>Kategori: ${book.category}</p>
         <div class="book-actions">
           <button class="btn-edit">Edit</button>
@@ -593,13 +634,14 @@ function createCardAdmin(book, index) {
   `;
 }
 function createCardUser(book, index) {
-  const imageSrc = book.img.startsWith("data:") ? book.img : "../" + book.img;
+  const imageSrc = resolveBookImagePath(book.img);
 
   return `
     <div class="book-card btn-detail" data-index="${index}">
-      <img src="${imageSrc}">
+      <img src="${imageSrc}" alt="Sampul ${book.title || "buku"}" onerror="this.onerror=null; this.src=resolveBookImagePath('src/default-book.webp');">
       <div class="book-info">
         <h3>${book.title}</h3>
+        <p class="book-id">ID Buku: ${book.id_buku}</p>
         <p>Kategori: ${book.category}</p>
       </div>
     </div>
@@ -674,6 +716,7 @@ function loadEditBook() {
   if (editIndex === null || editIndex === "") return;
   const books = getData();
   const book = books[editIndex];
+  document.getElementById("id_buku").value = book.id_buku || "";
   document.getElementById("judul_buku").value = book.title;
   document.getElementById("pengarang").value = book.author;
   document.getElementById("kategori").value = book.category;
@@ -708,6 +751,7 @@ document.body.insertAdjacentHTML("beforeend", `
         <h1 id="detailTitle"></h1>
         <div class="title-line"></div>
         <div class="start-scrol">
+          <div class="detail-book-id" id="detailBookId"></div>
           <div class="detail-grid">
             <div class="info-card">
               <div class="info-icon green">👤</div>
@@ -753,14 +797,19 @@ document.body.insertAdjacentHTML("beforeend", `
 // PANGGIL DETAIL BOOK
 function showDetail(index) {
   const books = getData();
-  const book = books[index];
-  const imageSrc = book.img.startsWith("data:") || 
-                 /^https?:\/\//i.test(book.img)
-  ? book.img
-  : "../../" + book.img.replace(/^\.?\//, "");
+  const book = books[Number(index)];
+  if (!book) return;
 
-  document.getElementById("detailImg").src = imageSrc;
+  const imageSrc = resolveBookImagePath(book.img);
+  const detailImage = document.getElementById("detailImg");
+  detailImage.onerror = function () {
+    this.onerror = null;
+    this.src = resolveBookImagePath("src/default-book.webp");
+  };
+  detailImage.src = imageSrc;
+  detailImage.alt = "Sampul " + (book.title || "buku");
   document.getElementById("detailTitle").textContent = book.title;
+  document.getElementById("detailBookId").textContent = "ID Buku: " + book.id_buku;
   document.getElementById("detailAuthor").textContent = book.author;
   document.getElementById("detailCategory").textContent = book.category;
   document.getElementById("detailPublisher").textContent = book.penerbit;
