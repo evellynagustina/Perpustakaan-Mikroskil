@@ -2210,3 +2210,20 @@ footer {
 .dark-mode .detail-content .abstract-box {
   color: #000000 !important;
 }
+
+/* ID Buku */
+.book-id {
+  font-size: 0.82rem;
+  font-weight: 600;
+  opacity: 0.85;
+  margin: 5px 0;
+}
+.detail-book-id {
+  display: inline-block;
+  margin: 12px 0 16px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  background: rgba(40, 110, 180, 0.12);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
