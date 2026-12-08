@@ -482,7 +482,10 @@ function filterBooksAdmin() {
   const kategori = filterKategoriAdmin?.value || "";
   const books = getData();
   const filteredBooks = books.filter(book => {
-    const cocokKeyword = book.title.toLowerCase().includes(keyword) || book.author.toLowerCase().includes(keyword);
+    const searchableText = [
+      book.id_buku, book.title, book.author, book.category, book.penerbit
+    ].map(value => String(value || "").toLowerCase()).join(" ");
+    const cocokKeyword = searchableText.includes(keyword);
     const cocokKategori = kategori === "" || book.category === kategori;
     return cocokKeyword && cocokKategori;
   });
@@ -1096,14 +1099,17 @@ function searchBookByTitle() {
   saveSearchHistory(rawKeyword);
 
   const books = getData();
-  const index = books.findIndex(
-    book => (book.title || "").toLowerCase().includes(keyword)
-  );
+  const index = books.findIndex(book => {
+    const searchableText = [
+      book.id_buku, book.title, book.author, book.category, book.penerbit
+    ].map(value => String(value || "").toLowerCase()).join(" ");
+    return searchableText.includes(keyword);
+  });
   if (index !== -1) {
     localStorage.setItem("openBookDetail", index);
     window.location.href = "user-galeri.html";
   } else {
-    alert("Buku tidak ditemukan! Saat ini pencarian hanya berdasarkan judul buku.");
+    alert("Buku tidak ditemukan! Coba cari menggunakan ID buku, judul, pengarang, kategori, atau penerbit.");
   }
 }
 
